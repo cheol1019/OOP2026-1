@@ -9,7 +9,7 @@ public class C2048Player {
 
 		while (true) {
 			if (game.isGameOver()) {
-				System.out.println("더 이상 이동할 수 없습니다. 게임 종료!");
+				System.out.println("게임 종료");
 				break;
 			}
 
