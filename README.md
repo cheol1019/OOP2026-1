@@ -607,3 +607,364 @@ public class homework14 {
         obj.drawHistogram(0, 100, 10, 1);
     }
 } ![Alt homework11](./images/homework14.png)
+
+
+2048 GAME
+```java
+import java.util.Random;
+
+public class Board2048 {
+	private int[][] board = new int[4][4];
+	private int score = 0;
+	private int bestScore = 0;
+	private boolean hasWon = false;
+	private Random random = new Random();
+
+	public Board2048() {
+		init();
+	}
+
+	public void init() {
+		score = 0;
+		hasWon = false;
+		for (int i = 0; i < 4; i++) {
+			for (int j = 0; j < 4; j++) {
+				board[i][j] = 0;
+			}
+		}
+		spawnNumber();
+		spawnNumber();
+	}
+
+	private void spawnNumber() {
+		int emptyCount = 0;
+		for (int i = 0; i < 4; i++) {
+			for (int j = 0; j < 4; j++) {
+				if (board[i][j] == 0) emptyCount++;
+			}
+		}
+		if (emptyCount == 0) return;
+
+		int r, c;
+		do {
+			r = random.nextInt(4);
+			c = random.nextInt(4);
+		} while (board[r][c] != 0);
+
+		board[r][c] = (random.nextInt(10) == 0) ? 4 : 2;
+	}
+
+	private void rotateClockwise() {
+		int[][] rotated = new int[4][4];
+		for (int i = 0; i < 4; i++) {
+			for (int j = 0; j < 4; j++) {
+				rotated[j][3 - i] = board[i][j];
+			}
+		}
+		board = rotated;
+	}
+
+	private boolean slideAndMergeLeft() {
+		boolean moved = false;
+
+		for (int i = 0; i < 4; i++) {
+			int[] temp = new int[4];
+			int idx = 0;
+
+			for (int j = 0; j < 4; j++) {
+				if (board[i][j] != 0) temp[idx++] = board[i][j];
+			}
+
+			for (int j = 0; j < 3; j++) {
+				if (temp[j] != 0 && temp[j] == temp[j + 1]) {
+					temp[j] *= 2;
+					score += temp[j];
+					if (score > bestScore) bestScore = score;
+					if (temp[j] == 2048) hasWon = true;
+					temp[j + 1] = 0;
+				}
+			}
+
+			int[] result = new int[4];
+			idx = 0;
+			for (int j = 0; j < 4; j++) {
+				if (temp[j] != 0) result[idx++] = temp[j];
+			}
+
+			for (int j = 0; j < 4; j++) {
+				if (board[i][j] != result[j]) moved = true;
+				board[i][j] = result[j];
+			}
+		}
+		return moved;
+	}
+
+	public boolean moveLeft() {
+		if (slideAndMergeLeft()) {
+			spawnNumber();
+			return true;
+		}
+		return false;
+	}
+
+	public boolean moveDown() {
+		rotateClockwise();
+		boolean moved = slideAndMergeLeft();
+		rotateClockwise();
+		rotateClockwise();
+		rotateClockwise();
+		if (moved) spawnNumber();
+		return moved;
+	}
+
+	public boolean moveRight() {
+		rotateClockwise();
+		rotateClockwise();
+		boolean moved = slideAndMergeLeft();
+		rotateClockwise();
+		rotateClockwise();
+		if (moved) spawnNumber();
+		return moved;
+	}
+
+	public boolean moveUp() {
+		rotateClockwise();
+		rotateClockwise();
+		rotateClockwise();
+		boolean moved = slideAndMergeLeft();
+		rotateClockwise();
+		if (moved) spawnNumber();
+		return moved;
+	}
+
+	public boolean isGameOver() {
+		for (int i = 0; i < 4; i++) {
+			for (int j = 0; j < 4; j++) {
+				if (board[i][j] == 0) return false;
+				if (j < 3 && board[i][j] == board[i][j + 1]) return false;
+				if (i < 3 && board[i][j] == board[i + 1][j]) return false;
+			}
+		}
+		return true;
+	}
+
+	public int getValue(int r, int c) {
+		return board[r][c];
+	}
+
+	public int getScore() {
+		return score;
+	}
+
+	public int getBestScore() {
+		return bestScore;
+	}
+
+	public boolean isWon() {
+		return hasWon;
+	}
+}
+```
+
+```java
+import java.awt.*;
+import java.awt.event.*;
+import javax.swing.*;
+
+public class Game2048GUI extends JFrame {
+	private Board2048 game = new Board2048();
+	private JLabel[][] tiles = new JLabel[4][4];
+	private JLabel scoreLabel = new JLabel("0", SwingConstants.CENTER);
+	private JLabel bestLabel = new JLabel("0", SwingConstants.CENTER);
+	private boolean winNotified = false;
+
+	public Game2048GUI() {
+		setTitle("2048 Game");
+		setSize(460, 560);
+		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		setLocationRelativeTo(null);
+		setResizable(false);
+		setLayout(new BorderLayout(10, 10));
+		getContentPane().setBackground(new Color(250, 248, 239));
+
+		initHeader();
+		initBoard();
+		updateView();
+
+		addKeyListener(new KeyAdapter() {
+			@Override
+			public void keyPressed(KeyEvent e) {
+				boolean moved = false;
+				switch (e.getKeyCode()) {
+				case KeyEvent.VK_LEFT:
+				case KeyEvent.VK_A:
+					moved = game.moveLeft();
+					break;
+				case KeyEvent.VK_RIGHT:
+				case KeyEvent.VK_D:
+					moved = game.moveRight();
+					break;
+				case KeyEvent.VK_UP:
+				case KeyEvent.VK_W:
+					moved = game.moveUp();
+					break;
+				case KeyEvent.VK_DOWN:
+				case KeyEvent.VK_S:
+					moved = game.moveDown();
+					break;
+				}
+
+				if (moved) {
+					updateView();
+					checkGameState();
+				}
+			}
+		});
+
+		setFocusable(true);
+		setVisible(true);
+	}
+
+	private void initHeader() {
+		JPanel topPanel = new JPanel(new BorderLayout());
+		topPanel.setBackground(new Color(250, 248, 239));
+		topPanel.setBorder(BorderFactory.createEmptyBorder(15, 20, 5, 20));
+
+		JLabel titleLabel = new JLabel("2048");
+		titleLabel.setFont(new Font("Arial", Font.BOLD, 42));
+		titleLabel.setForeground(new Color(119, 110, 101));
+		topPanel.add(titleLabel, BorderLayout.WEST);
+
+		JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		rightPanel.setBackground(new Color(250, 248, 239));
+
+		rightPanel.add(createScoreBox("SCORE", scoreLabel));
+		rightPanel.add(createScoreBox("BEST", bestLabel));
+
+		JButton newGameBtn = new JButton("New");
+		newGameBtn.setFont(new Font("Arial", Font.BOLD, 14));
+		newGameBtn.setBackground(new Color(143, 122, 102));
+		newGameBtn.setForeground(Color.WHITE);
+		newGameBtn.setFocusPainted(false);
+		newGameBtn.setPreferredSize(new Dimension(70, 52));
+		newGameBtn.addActionListener(e -> {
+			restartGame();
+			requestFocusInWindow();
+		});
+		rightPanel.add(newGameBtn);
+
+		topPanel.add(rightPanel, BorderLayout.EAST);
+		add(topPanel, BorderLayout.NORTH);
+	}
+
+	private JPanel createScoreBox(String title, JLabel valueLabel) {
+		JPanel box = new JPanel(new GridLayout(2, 1));
+		box.setBackground(new Color(187, 173, 160));
+		box.setPreferredSize(new Dimension(80, 52));
+		box.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+
+		JLabel titleLbl = new JLabel(title, SwingConstants.CENTER);
+		titleLbl.setFont(new Font("Arial", Font.BOLD, 11));
+		titleLbl.setForeground(new Color(238, 228, 218));
+
+		valueLabel.setFont(new Font("Arial", Font.BOLD, 18));
+		valueLabel.setForeground(Color.WHITE);
+
+		box.add(titleLbl);
+		box.add(valueLabel);
+		return box;
+	}
+
+	private void initBoard() {
+		JPanel boardPanel = new JPanel(new GridLayout(4, 4, 10, 10));
+		boardPanel.setBackground(new Color(187, 173, 160));
+		boardPanel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+		JPanel wrapper = new JPanel(new BorderLayout());
+		wrapper.setBackground(new Color(250, 248, 239));
+		wrapper.setBorder(BorderFactory.createEmptyBorder(5, 20, 20, 20));
+
+		for (int i = 0; i < 4; i++) {
+			for (int j = 0; j < 4; j++) {
+				tiles[i][j] = new JLabel("", SwingConstants.CENTER);
+				tiles[i][j].setOpaque(true);
+				tiles[i][j].setFont(new Font("Arial", Font.BOLD, 32));
+				boardPanel.add(tiles[i][j]);
+			}
+		}
+
+		wrapper.add(boardPanel, BorderLayout.CENTER);
+		add(wrapper, BorderLayout.CENTER);
+	}
+
+	private void updateView() {
+		scoreLabel.setText(String.valueOf(game.getScore()));
+		bestLabel.setText(String.valueOf(game.getBestScore()));
+
+		for (int i = 0; i < 4; i++) {
+			for (int j = 0; j < 4; j++) {
+				int val = game.getValue(i, j);
+				JLabel tile = tiles[i][j];
+
+				if (val == 0) {
+					tile.setText("");
+				} else {
+					tile.setText(String.valueOf(val));
+				}
+
+				tile.setBackground(getTileColor(val));
+				tile.setForeground(val <= 4 ? new Color(119, 110, 101) : Color.WHITE);
+				tile.setFont(new Font("Arial", Font.BOLD, val >= 1024 ? 26 : 34));
+			}
+		}
+	}
+
+	private Color getTileColor(int val) {
+		switch (val) {
+		case 0:    return new Color(205, 193, 180);
+		case 2:    return new Color(238, 228, 218);
+		case 4:    return new Color(237, 224, 200);
+		case 8:    return new Color(242, 177, 121);
+		case 16:   return new Color(245, 149, 99);
+		case 32:   return new Color(246, 124, 95);
+		case 64:   return new Color(246, 94, 59);
+		case 128:  return new Color(237, 207, 114);
+		case 256:  return new Color(237, 204, 97);
+		case 512:  return new Color(237, 200, 80);
+		case 1024: return new Color(237, 197, 63);
+		case 2048: return new Color(237, 194, 46);
+		default:   return new Color(60, 58, 50);
+		}
+	}
+
+	private void checkGameState() {
+		if (game.isWon() && !winNotified) {
+			winNotified = true;
+			JOptionPane.showMessageDialog(this, "축하합니다! 2048을 달성했습니다!", "2048 Clear", JOptionPane.INFORMATION_MESSAGE);
+		}
+
+		if (game.isGameOver()) {
+			int choice = JOptionPane.showConfirmDialog(
+				this,
+				"더 이상 이동할 수 없습니다.\n최종 점수: " + game.getScore() + "\n다시 시작하시겠습니까?",
+				"Game Over",
+				JOptionPane.YES_NO_OPTION
+			);
+			if (choice == JOptionPane.YES_OPTION) {
+				restartGame();
+			}
+		}
+	}
+
+	private void restartGame() {
+		game.init();
+		winNotified = false;
+		updateView();
+	}
+
+	public static void main(String[] args) {
+		new Game2048GUI();
+	}
+}
+```
+![Alt homework11](./images/2048game.png)
